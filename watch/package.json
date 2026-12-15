@@ -1,0 +1,14 @@
+{
+  "name": "luoguai-watch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Xiaomi Vela quick app for Luogu AI",
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "@aiot-toolkit/velasim": "0.1.23",
+    "aiot-toolkit": "2.0.5"
+  }
+}

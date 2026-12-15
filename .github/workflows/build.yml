@@ -1,0 +1,105 @@
+name: Build communication demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build matching Android APK and Vela RPK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Validate project metadata and secret hygiene
+        run: bash scripts/check-project.sh
+
+      - name: Fetch Xiaomi Wearable SDK
+        run: bash scripts/fetch-xiaomi-sdk.sh
+
+      - name: Create temporary paired debug signing key
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -noprompt -storetype JKS \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Build Android companion APK
+        run: gradle --no-daemon -p android :app:assembleDebug
+
+      - name: Export the same debug identity for Vela
+        shell: bash
+        run: |
+          mkdir -p watch/sign/debug
+          keytool -importkeystore -noprompt \
+            -srckeystore "$HOME/.android/debug.keystore" \
+            -srcstoretype JKS \
+            -srcstorepass android \
+            -srcalias androiddebugkey \
+            -srckeypass android \
+            -destkeystore "$RUNNER_TEMP/luoguai-debug.p12" \
+            -deststoretype PKCS12 \
+            -deststorepass android \
+            -destkeypass android \
+            -destalias androiddebugkey
+          openssl pkcs12 -in "$RUNNER_TEMP/luoguai-debug.p12" \
+            -nodes -passin pass:android -out "$RUNNER_TEMP/luoguai-debug.pem"
+          openssl pkey -in "$RUNNER_TEMP/luoguai-debug.pem" \
+            -out watch/sign/debug/private.pem
+          openssl x509 -in "$RUNNER_TEMP/luoguai-debug.pem" \
+            -out watch/sign/debug/certificate.pem
+
+      - name: Build Vela Quick App
+        working-directory: watch
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm run build
+
+      - name: Verify paired artifacts exist
+        shell: bash
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          find watch -type f -name '*.rpk' -print -quit | grep -q .
+
+      - name: Upload paired test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: luoguai-watch-debug-pair
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            watch/**/*.rpk
+          if-no-files-found: error
+          retention-days: 14

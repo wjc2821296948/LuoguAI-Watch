@@ -1,0 +1,150 @@
+<template>
+  <div class="page">
+    <text class="title">Luogu AI</text>
+    <text class="subtitle">Interconnect test</text>
+    <text class="status">{{ connectionText }}</text>
+    <input
+      type="button"
+      class="button"
+      value="Send HELLO"
+      @click="sendHello"
+    />
+    <text class="section">Phone reply</text>
+    <text class="reply">{{ replyText }}</text>
+    <text class="hint">{{ detailText }}</text>
+  </div>
+</template>
+
+<script>
+import interconnect from '@system.interconnect'
+
+export default {
+  private: {
+    connection: null,
+    connectionText: 'Checking phone connection...',
+    replyText: 'Waiting for WORLD',
+    detailText: 'Open the Android companion app first'
+  },
+
+  onReady() {
+    this.connection = interconnect.instance()
+    this.connection.onmessage = (event) => {
+      const received = event && event.data !== undefined ? event.data : event
+      this.replyText = typeof received === 'string'
+        ? received
+        : JSON.stringify(received)
+      if (received === 'WORLD') {
+        this.detailText = 'Round trip successful'
+      }
+    }
+    this.connection.onopen = () => {
+      this.connectionText = 'Phone connected'
+    }
+    this.connection.onclose = (event) => {
+      this.connectionText = 'Phone disconnected'
+      this.detailText = event && event.code ? 'Code: ' + event.code : ''
+    }
+    this.connection.onerror = (event) => {
+      this.connectionText = 'Connection error'
+      this.detailText = event && event.data ? String(event.data) : 'Check app pairing and signatures'
+    }
+    this.refreshConnection()
+  },
+
+  onShow() {
+    this.refreshConnection()
+  },
+
+  refreshConnection() {
+    if (!this.connection) {
+      return
+    }
+    this.connection.getReadyState({
+      success: (result) => {
+        this.connectionText = result.status === 1
+          ? 'Phone connected'
+          : 'Phone disconnected'
+      },
+      fail: (error) => {
+        this.connectionText = 'Connection status unavailable'
+        this.detailText = error && error.data ? String(error.data) : ''
+      }
+    })
+  },
+
+  sendHello() {
+    if (!this.connection) {
+      this.detailText = 'Connection is not ready'
+      return
+    }
+    this.detailText = 'Sending HELLO...'
+    this.connection.send({
+      data: 'HELLO',
+      success: () => {
+        this.detailText = 'HELLO sent; waiting for WORLD'
+      },
+      fail: (error) => {
+        this.detailText = error && error.data
+          ? String(error.data)
+          : 'Send failed'
+      }
+    })
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  padding: 10px 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  background-color: #101827;
+}
+.title {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+.subtitle {
+  color: #93a4bd;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.status {
+  color: #7ee2b8;
+  font-size: 12px;
+  margin-top: 22px;
+  text-align: center;
+}
+.button {
+  width: 88px;
+  height: 38px;
+  margin-top: 16px;
+  border-radius: 8px;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+}
+.section {
+  color: #9fb1c9;
+  font-size: 11px;
+  margin-top: 20px;
+}
+.reply {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: bold;
+  margin-top: 8px;
+  text-align: center;
+}
+.hint {
+  color: #9fb1c9;
+  font-size: 10px;
+  margin-top: 12px;
+  text-align: center;
+}
+</style>

@@ -1,0 +1,23 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.keystore
+*.jks
+*.p12
+android/app/libs/*.aar
+
+# Vela / Node
+watch/node_modules/
+watch/dist/
+watch/build/
+watch/sign/
+npm-debug.log*
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
