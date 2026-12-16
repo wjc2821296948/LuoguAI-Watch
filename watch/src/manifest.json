@@ -1,6 +1,7 @@
 {
   "package": "top.lrate.luoguaiwatch",
   "name": "Luogu AI Watch",
+  "icon": "/common/images/icon.png",
   "versionName": "0.1.0",
   "versionCode": 1,
   "minPlatformVersion": 1200,
